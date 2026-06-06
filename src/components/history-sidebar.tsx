@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { Settings, X, Trash2, CheckSquare, Square } from "lucide-react";
+import { X, Trash2, CheckSquare, Square } from "lucide-react";
 import { GenerationResult } from "@/lib/types";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
+import { SettingsMenu } from "@/components/settings-menu";
 
 interface Props {
   entries: GenerationResult[];
@@ -13,6 +14,8 @@ interface Props {
   onDelete: (id: string) => void;
   onBatchDelete: (ids: string[]) => void;
   onOpenSettings: () => void;
+  onOpenExport: () => void;
+  onOpenImport: () => void;
 }
 
 export function HistorySidebar({
@@ -21,6 +24,8 @@ export function HistorySidebar({
   onDelete,
   onBatchDelete,
   onOpenSettings,
+  onOpenExport,
+  onOpenImport,
 }: Props) {
   const [isManaging, setIsManaging] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -76,13 +81,11 @@ export function HistorySidebar({
             <span className="text-xs font-normal text-zinc-400">v1.0</span>
           </h1>
         </div>
-        <button
-          onClick={onOpenSettings}
-          className="p-1.5 text-zinc-500 hover:text-black hover:bg-zinc-100 rounded-md transition-colors cursor-pointer"
-          title="API 设置"
-        >
-          <Settings className="w-4 h-4" />
-        </button>
+        <SettingsMenu
+          onOpenSettings={onOpenSettings}
+          onOpenExport={onOpenExport}
+          onOpenImport={onOpenImport}
+        />
       </div>
 
       {/* Header */}

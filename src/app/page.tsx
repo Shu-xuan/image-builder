@@ -18,6 +18,8 @@ import { ParameterControls } from "@/components/parameter-controls";
 import { GenerateButton } from "@/components/generate-button";
 import { ResultDisplay } from "@/components/result-display";
 import { SettingsModal } from "@/components/settings-modal";
+import { ExportDialog } from "@/components/export-dialog";
+import { ImportDialog } from "@/components/import-dialog";
 
 export default function HomePage() {
   const { settings, isLoaded } = useSettings();
@@ -26,11 +28,14 @@ export default function HomePage() {
   const [mode, setMode] = useState<GenerationMode>("text-to-image");
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [refBase64, setRefBase64] = useState<string | null>(null);
   const [params, setParams] = useState<GenerationParams>(DEFAULT_PARAMS);
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [result, setResult] = useState<GenerationResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const hasApiKey = settings.apiKey.trim().length > 0;
   const hasPrompt = prompt.trim().length > 0;
@@ -112,37 +117,59 @@ export default function HomePage() {
         onDelete={remove}
         onBatchDelete={(ids) => ids.forEach(remove)}
         onOpenSettings={() => setSettingsOpen(true)}
+        onOpenExport={() => setExportOpen(true)}
+        onOpenImport={() => setImportOpen(true)}
       />
 
       <main className="flex-1 flex overflow-hidden">
-        <div className="flex-1 flex flex-col p-6 overflow-y-auto space-y-6">
-          <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
-            <div>
-              <h2 className="text-lg font-bold tracking-tight">Image Studio</h2>
-              <p className="text-xs text-zinc-500">Powered by OpenAI gpt-image-2</p>
+        {/* Center */}
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <div className="px-6 pt-6 pb-0 shrink-0">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight">Image Studio</h2>
+                <p className="text-xs text-zinc-500">Powered by OpenAI gpt-image-2</p>
+              </div>
+              <TabSwitcher mode={mode} onChange={setMode} />
             </div>
-            <TabSwitcher mode={mode} onChange={setMode} />
           </div>
 
-          <PromptInput
-            value={prompt}
-            onChange={setPrompt}
-            disabled={status === "loading"}
-          />
+          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            <PromptInput
+              value={prompt}
+              onChange={setPrompt}
+              disabled={status === "loading"}
+            />
 
-          {mode === "image-to-image" && (
-            <ImageUpload disabled={status === "loading"} onFile={setFile} />
-          )}
+            {mode === "image-to-image" && (
+              <ImageUpload
+                disabled={status === "loading"}
+                onFile={setFile}
+                historyImages={entries
+                  .filter((e) => e.images[0]?.b64_json)
+                  .map((e) => ({
+                    id: e.id,
+                    prompt: e.prompt,
+                    imageBase64: e.images[0].b64_json,
+                  }))}
+                onSelectHistory={(b64) => {
+                  setRefBase64(b64);
+                  setFile(null);
+                }}
+              />
+            )}
 
-          <GenerateButton
-            onClick={handleGenerate}
-            isLoading={status === "loading"}
-            disabled={!hasPrompt}
-          />
+            <GenerateButton
+              onClick={handleGenerate}
+              isLoading={status === "loading"}
+              disabled={!hasPrompt}
+            />
 
-          <ResultDisplay status={status} result={result} error={errorMsg} />
+            <ResultDisplay status={status} result={result} error={errorMsg} />
+          </div>
         </div>
 
+        {/* Right */}
         <ParameterControls
           params={params}
           onChange={(patch) => setParams((p) => ({ ...p, ...patch }))}
@@ -151,6 +178,12 @@ export default function HomePage() {
       </main>
 
       <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} entries={entries} />
+      <ImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImport={(imported) => imported.forEach(add)}
+      />
     </div>
   );
 }
