@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 生图聚合工具 - Sketch Design Prototype</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #fafafa;
+            background-image: radial-gradient(#e5e7eb 1px, transparent 1px);
+            background-size: 16px 16px;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* 定制滚动条 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e4e4e7;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #d4d4d8;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex overflow-hidden text-zinc-900 antialiased">
+
+    <aside class="w-72 bg-white border-r border-zinc-200 flex flex-col h-full shrink-0 z-10 shadow-sm">
+        <div class="p-4 border-b border-zinc-100 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-md bg-black flex items-center justify-center text-white font-bold text-xs">Σ</div>
+                <h1 class="font-bold text-sm tracking-tight">PixelForge <span class="text-xs font-normal text-zinc-400">v1.0</span></h1>
+            </div>
+            <button onclick="toggleSettings(true)" class="p-1.5 text-zinc-500 hover:text-black hover:bg-zinc-100 rounded-md transition-colors cursor-pointer" title="API 设置">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-3 space-y-2">
+            <div class="text-[11px] font-semibold text-zinc-400 px-2 uppercase tracking-wider mono mb-1">Recent Generations (50)</div>
+            
+            <div onclick="loadHistory('一只坐在沙发上的橘猫，日系动画风格，柔光', 'text-to-image', '1024x1024', 'high', 'medium', 42)" class="p-2.5 rounded-lg border border-zinc-200 bg-zinc-50/50 hover:bg-white hover:border-zinc-400 transition-all cursor-pointer group">
+                <div class="flex items-center justify-between text-[11px] mono text-zinc-400 mb-1">
+                    <span class="px-1.5 py-0.5 bg-zinc-100 text-zinc-700 rounded font-medium">T2I</span>
+                    <span>10 mins ago</span>
+                </div>
+                <p class="text-xs text-zinc-600 line-clamp-2 leading-relaxed">一只坐在沙发上的橘猫，日系动画风格，柔光</p>
+                <div class="mt-2 flex gap-1 text-[10px] mono text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span>1024x1024</span>•<span>High</span>
+                </div>
+            </div>
+
+            <div onclick="loadHistory('把背景从室内换成海滩日落，保持二次元人物面部一致', 'image-to-image', '1024x1536', 'high', 'high', 777)" class="p-2.5 rounded-lg border border-transparent hover:bg-white hover:border-zinc-300 transition-all cursor-pointer group">
+                <div class="flex items-center justify-between text-[11px] mono text-zinc-400 mb-1">
+                    <span class="px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded font-medium">I2I</span>
+                    <span>1 hour ago</span>
+                </div>
+                <p class="text-xs text-zinc-600 line-clamp-2 leading-relaxed">把背景从室内换成海滩日落，保持二次元人物面部一致</p>
+                <div class="mt-2 flex gap-1 text-[10px] mono text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span>1024x1536</span>•<span>Thinking:High</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-3 bg-zinc-50 border-t border-zinc-200 text-xs mono text-zinc-500 flex items-center justify-between">
+            <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>gpt-image-2</span>
+            </div>
+            <span class="text-[10px] bg-zinc-200 px-1.5 py-0.5 rounded text-zinc-600">Local Cache</span>
+        </div>
+    </aside>
+
+    <main class="flex-1 flex flex-col h-full overflow-hidden">
+        
+        <div class="flex-1 flex overflow-hidden">
+            
+            <div class="flex-1 flex flex-col p-6 overflow-y-auto space-y-6">
+                
+                <div class="flex items-center justify-between border-b border-zinc-200 pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold tracking-tight">Image Studio</h2>
+                        <p class="text-xs text-zinc-500">Powered by OpenAI Flagship Node</p>
+                    </div>
+                    
+                    <div class="bg-zinc-100 p-0.5 rounded-lg flex border border-zinc-200">
+                        <button id="tab-t2i" onclick="switchMode('text-to-image')" class="px-4 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer bg-white text-zinc-900 shadow-sm">
+                            文生图 (Text to Image)
+                        </button>
+                        <button id="tab-i2i" onclick="switchMode('image-to-image')" class="px-4 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer text-zinc-500 hover:text-zinc-900">
+                            图生图 (Image to Image)
+                        </button>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mono">Prompt / 提示词指令</label>
+                    <div class="relative bg-white border border-zinc-200 rounded-xl p-3 focus-within:border-black transition-all shadow-sm">
+                        <textarea id="prompt-textarea" rows="4" class="w-full text-sm bg-transparent border-0 outline-none resize-none placeholder-zinc-400 leading-relaxed" placeholder="描述你想要生成的画面，支持多语言精准渲染... (Ctrl + Enter 触发生成)"></textarea>
+                        <div class="flex justify-between items-center mt-2 pt-2 border-t border-zinc-100 text-xs text-zinc-400 mono">
+                            <span>Max 32,000 chars</span>
+                            <span id="char-count">0 chars</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="image-upload-container" class="space-y-2 hidden">
+                    <label class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mono">Reference Image / 参考图片</label>
+                    <div class="border-2 border-dashed border-zinc-200 hover:border-zinc-400 bg-white rounded-xl p-6 transition-all text-center group cursor-pointer relative">
+                        <input type="file" id="file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onchange="previewImage(event)">
+                        <div id="upload-placeholder" class="space-y-2">
+                            <div class="w-10 h-10 bg-zinc-50 border border-zinc-200 rounded-lg flex items-center justify-center mx-auto group-hover:scale-105 transition-transform">
+                                <i data-lucide="upload-cloud" class="w-5 h-5 text-zinc-500"></i>
+                            </div>
+                            <div class="text-xs font-medium text-zinc-700">点击或将图片拖拽至此处上传</div>
+                            <div class="text-[11px] text-zinc-400 mono">支持 PNG, JPEG, WEBP (Max 20MB)</div>
+                        </div>
+                        <div id="upload-preview" class="hidden flex items-center justify-center relative">
+                            <img id="preview-img" src="" class="max-h-48 rounded-lg object-contain shadow-sm border border-zinc-200">
+                            <button onclick="removePreview(event)" class="absolute top-1 right-1 p-1 bg-black/80 text-white rounded-full hover:bg-black">
+                                <i data-lucide="x" class="w-3 h-3"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="triggerGeneration()" class="w-full bg-black hover:bg-zinc-800 text-white font-medium text-sm py-3 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 group cursor-pointer">
+                    <i data-lucide="sparkles" class="w-4 h-4 group-hover:animate-pulse"></i>
+                    <span>Generate Masterpiece</span>
+                    <span class="text-xs opacity-40 mono border border-white/20 px-1.5 py-0.5 rounded">⌘↵</span>
+                </button>
+
+                <div class="border border-zinc-200 bg-white rounded-xl overflow-hidden shadow-sm flex flex-col">
+                    <div class="px-4 py-2.5 bg-zinc-50 border-b border-zinc-200 flex items-center justify-between text-xs text-zinc-500">
+                        <div class="flex items-center gap-2 font-medium">
+                            <i data-lucide="image" class="w-3.5 h-3.5 text-zinc-400"></i>
+                            <span>Output Console</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                            <button class="p-1 hover:bg-zinc-200 rounded text-zinc-600" title="复制 Base64"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                            <button class="p-1 hover:bg-zinc-200 rounded text-zinc-600" title="全屏预览"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
+                            <button class="p-1 hover:bg-zinc-200 rounded text-zinc-600" title="下载原图"><i data-lucide="download" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="p-8 bg-zinc-50/50 min-h-[350px] flex items-center justify-center relative">
+                        <div id="result-empty" class="text-center space-y-1.5">
+                            <div class="w-8 h-8 rounded-full bg-zinc-100 flex items-center justify-center mx-auto text-zinc-400">
+                                <i data-lucide="picture-in-picture" class="w-4 h-4"></i>
+                            </div>
+                            <p class="text-xs text-zinc-400 font-medium">暂无生成的影像成果</p>
+                        </div>
+
+                        <div id="result-loading" class="hidden text-center space-y-3">
+                            <div class="w-6 h-6 border-2 border-zinc-300 border-t-black rounded-full animate-spin mx-auto"></div>
+                            <div class="text-xs text-zinc-500 mono">gpt-image-2 Thinking & Rendering...</div>
+                        </div>
+
+                        <div id="result-canvas" class="hidden w-full flex flex-col items-center">
+                            <img src="https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&q=80&w=1024&h=1024" class="max-h-[400px] object-contain rounded-lg shadow-md border border-zinc-200 bg-white">
+                        </div>
+                    </div>
+
+                    <div id="result-infobar" class="hidden px-4 py-3 bg-zinc-50 border-t border-zinc-200 text-xs space-y-2">
+                        <div class="flex flex-wrap gap-4 text-zinc-500 mono text-[11px]">
+                            <div>MODEL: <span class="text-zinc-800 font-medium">gpt-image-2</span></div>
+                            <div>SEED: <span class="text-zinc-800 font-medium" id="info-seed">42</span></div>
+                            <div>COST: <span class="text-zinc-800 font-medium">~$0.12</span></div>
+                        </div>
+                        <div class="p-2 bg-white rounded border border-zinc-150 text-[11px] text-zinc-500 italic">
+                            <span class="font-bold text-zinc-700 not-italic mono uppercase tracking-wider text-[10px] mr-1 block">Revised Prompt:</span>
+                            A fluffy orange cat resting perfectly centered on a minimalist beige canvas sofa, highly detailed anime visual style, soft cinematic diffused studio lighting, detailed fur texture rendering...
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="w-80 bg-white border-l border-zinc-200 h-full overflow-y-auto p-5 space-y-6 shrink-0 z-10 shadow-sm">
+                <div class="text-xs font-bold uppercase tracking-wider text-zinc-400 mono">Engine Parameters</div>
+
+                <div class="space-y-2">
+                    <label class="text-xs font-medium text-zinc-700 flex justify-between">
+                        <span>Aspect Ratio / 尺寸分辨率</span>
+                        <span class="text-zinc-400 mono" id="size-indicator">1024×1024 (1:1)</span>
+                    </label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="selectSize('1024x1024', '1:1')" class="size-btn p-2 border border-black bg-zinc-50 rounded-lg text-center transition-all cursor-pointer">
+                            <div class="w-5 h-5 mx-auto border-2 border-zinc-400 rounded bg-white/50 mb-1 flex items-center justify-center text-[9px] mono font-bold">1:1</div>
+                            <span class="text-[10px] mono block text-zinc-700">1024²</span>
+                        </button>
+                        <button onclick="selectSize('1024x1536', '2:3')" class="size-btn p-2 border border-zinc-200 hover:border-zinc-400 bg-white rounded-lg text-center transition-all cursor-pointer">
+                            <div class="w-4 h-6 mx-auto border-2 border-zinc-400 rounded bg-white/50 mb-1 flex items-center justify-center text-[9px] mono font-bold">2:3</div>
+                            <span class="text-[10px] mono block text-zinc-500">1024×1536</span>
+                        </button>
+                        <button onclick="selectSize('1536x1024', '3:2')" class="size-btn p-2 border border-zinc-200 hover:border-zinc-400 bg-white rounded-lg text-center transition-all cursor-pointer">
+                            <div class="w-6 h-4 mx-auto border-2 border-zinc-400 rounded bg-white/50 mb-1 flex items-center justify-center text-[9px] mono font-bold">3:2</div>
+                            <span class="text-[10px] mono block text-zinc-500">1536×1024</span>
+                        </button>
+                    </div>
+                    <select id="size-select" onchange="selectSize(this.value, 'Custom')" class="w-full text-xs bg-zinc-50 border border-zinc-200 rounded-lg p-2 mt-1 outline-none focus:border-zinc-400 mono">
+                        <option value="1024x1024">更多长宽比拓展...</option>
+                        <option value="2000x1000">2000x1000 (超宽全景 2:1)</option>
+                        <option value="1000x2000">1000x2000 (纵向全景 1:2)</option>
+                        <option value="2000x667">2000x667 (电影画幅 3:1)</option>
+                    </select>
+                </div>
+
+                <hr class="border-zinc-100">
+
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-medium text-zinc-700 flex items-center gap-1">
+                            <span>Thinking Budget / 内置推理</span>
+                            <i data-lucide="help-circle" class="w-3 h-3 text-zinc-400" title="控制画面生成前的布局规划与自检深度"></i>
+                        </label>
+                        <span id="thinking-badge" class="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded font-medium mono">Medium</span>
+                    </div>
+                    <div class="bg-zinc-100 p-0.5 rounded-lg grid grid-cols-4 text-center border border-zinc-200">
+                        <button onclick="setThinking('off')" id="think-off" class="think-btn py-1 text-xs font-medium rounded-md text-zinc-500 hover:text-black">Off</button>
+                        <button onclick="setThinking('low')" id="think-low" class="think-btn py-1 text-xs font-medium rounded-md text-zinc-500 hover:text-black">Low</button>
+                        <button onclick="setThinking('medium')" id="think-medium" class="think-btn py-1 text-xs font-medium rounded-md bg-white text-zinc-900 shadow-sm">Med</button>
+                        <button onclick="setThinking('high')" id="think-high" class="think-btn py-1 text-xs font-medium rounded-md text-zinc-500 hover:text-black">High</button>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-xs font-medium text-zinc-700">Render Quality / 渲染质量</label>
+                    <div class="bg-zinc-100 p-0.5 rounded-lg grid grid-cols-3 text-center border border-zinc-200">
+                        <button onclick="setQuality('low')" id="qual-low" class="qual-btn py-1 text-xs font-medium rounded-md text-zinc-500 hover:text-black">Low</button>
+                        <button onclick="setQuality('medium')" id="qual-medium" class="qual-btn py-1 text-xs font-medium rounded-md text-zinc-500 hover:text-black">Medium</button>
+                        <button onclick="setQuality('high')" id="qual-high" class="qual-btn py-1 text-xs font-medium rounded-md bg-white text-zinc-900 shadow-sm">High</button>
+                    </div>
+                </div>
+
+                <hr class="border-zinc-100">
+
+                <div class="space-y-2">
+                    <label class="text-xs font-medium text-zinc-700">Output Format / 输出格式</label>
+                    <select class="w-full text-xs bg-white border border-zinc-200 rounded-lg p-2 outline-none focus:border-zinc-400 mono">
+                        <option value="png">image/png (无损压缩)</option>
+                        <option value="jpeg">image/jpeg (高规高密)</option>
+                        <option value="webp">image/webp (极速网络原模)</option>
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-xs font-medium text-zinc-700 flex justify-between">
+                        <span>Random Seed / 采样种子</span>
+                        <button onclick="randomizeSeed()" class="text-[11px] text-zinc-500 hover:text-black flex items-center gap-0.5 mono"><i data-lucide="refresh-cw" class="w-2.5 h-2.5"></i> Shuffle</button>
+                    </label>
+                    <input type="number" id="seed-input" value="42" class="w-full text-xs mono bg-white border border-zinc-200 rounded-lg p-2 outline-none focus:border-black" placeholder="任意有效 32位 整数">
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-xs font-medium text-zinc-700">Safety Filter / 敏感审核拦截强度</label>
+                    <select class="w-full text-xs bg-white border border-zinc-200 rounded-lg p-2 outline-none focus:border-zinc-400">
+                        <option value="auto">Auto (默认智能弹性审计)</option>
+                        <option value="low">Low (松散/仅限制极限合规边界)</option>
+                    </select>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <div id="settings-modal" class="fixed inset-0 bg-black/40 backdrop-blur-xs flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl border border-zinc-200 w-[460px] p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-alert" class="w-4 h-4 text-zinc-700"></i>
+                    <h3 class="font-bold text-sm">Credentials & Endpoint Settings</h3>
+                </div>
+                <button onclick="toggleSettings(false)" class="text-zinc-400 hover:text-black cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-xs text-zinc-500 leading-relaxed">
+                密钥与端点资产仅持久化存储于浏览器本地的 <span class="mono px-1 py-0.5 bg-zinc-200 text-zinc-700 rounded text-[10px]">localStorage</span>，绝不上传第三方中间件。
+            </div>
+
+            <div class="space-y-3">
+                <div class="space-y-1">
+                    <label class="text-xs font-medium text-zinc-700 block">Custom Base URL (适配代理/中转端点)</label>
+                    <input type="text" id="base-url-input" class="w-full text-xs mono bg-white border border-zinc-200 rounded-lg p-2 outline-none focus:border-black" value="https://api.openai.com/v1">
+                </div>
+
+                <div class="space-y-1">
+                    <label class="text-xs font-medium text-zinc-700 block">OpenAI API Key</label>
+                    <input type="password" id="api-key-input" class="w-full text-xs mono bg-white border border-zinc-200 rounded-lg p-2 outline-none focus:border-black" placeholder="sk-........................................" value="sk-mockkeyforprototypingpurposeonly12345">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-zinc-100">
+                <button onclick="toggleSettings(false)" class="px-3 py-1.5 text-xs font-medium border border-zinc-200 rounded-lg hover:bg-zinc-50 cursor-pointer">取消</button>
+                <button onclick="saveSettings()" class="px-3 py-1.5 text-xs font-medium bg-black text-white rounded-lg hover:bg-zinc-800 cursor-pointer">保存本地配置</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化 Lucide 图标
+        lucide.createIcons();
+
+        // 字符数实时统计监听
+        const textarea = document.getElementById('prompt-textarea');
+        const charCount = document.getElementById('char-count');
+        textarea.addEventListener('input', () => {
+            charCount.innerText = `${textarea.value.length} chars`;
+        });
+
+        // 支持 Ctrl + Enter 快捷键触发生成
+        textarea.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                triggerGeneration();
+            }
+        });
+
+        // 切换模式 (文生图 vs 图生图)
+        let activeMode = "text-to-image";
+        function switchMode(mode) {
+            activeMode = mode;
+            const tabT2I = document.getElementById('tab-t2i');
+            const tabI2I = document.getElementById('tab-i2i');
+            const uploadContainer = document.getElementById('image-upload-container');
+
+            if (mode === 'text-to-image') {
+                tabT2I.className = "px-4 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer bg-white text-zinc-900 shadow-sm";
+                tabI2I.className = "px-4 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer text-zinc-500 hover:text-zinc-900";
+                uploadContainer.classList.add('hidden');
+            } else {
+                tabI2I.className = "px-4 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer bg-white text-zinc-900 shadow-sm";
+                tabT2I.className = "px-4 py-1.5 text-xs font-medium rounded-md transition-all cursor-pointer text-zinc-500 hover:text-zinc-900";
+                uploadContainer.classList.remove('hidden');
+            }
+        }
+
+        // 图像选择尺寸高亮联动
+        function selectSize(sizeStr, label) {
+            document.getElementById('size-indicator').innerText = `${sizeStr} (${label})`;
+            
+            // 移除所有按钮激活高亮样式
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                btn.classList.remove('border-black', 'bg-zinc-50');
+                btn.classList.add('border-zinc-200', 'bg-white');
+                const innerBox = btn.querySelector('div');
+                if(innerBox) innerBox.className = "w-5 h-5 mx-auto border-2 border-zinc-400 rounded bg-white/50 mb-1 flex items-center justify-center text-[9px] mono font-bold";
+            });
+
+            // 针对当前选中的标准卡片进行加粗高亮
+            event.currentTarget.classList.remove('border-zinc-200', 'bg-white');
+            event.currentTarget.classList.add('border-black', 'bg-zinc-50');
+        }
+
+        // 推理预算高亮联动
+        function setThinking(level) {
+            const badge = document.getElementById('thinking-badge');
+            badge.innerText = level.charAt(0).toUpperCase() + level.slice(1);
+            
+            document.querySelectorAll('.think-btn').forEach(btn => {
+                btn.className = "think-btn py-1 text-xs font-medium rounded-md text-zinc-500 hover:text-black";
+            });
+            document.getElementById(`think-${level}`).className = "think-btn py-1 text-xs font-medium rounded-md bg-white text-zinc-900 shadow-sm";
+        }
+
+        // 画面渲染质量联动
+        function setQuality(level) {
+            document.querySelectorAll('.qual-btn').forEach(btn => {
+                btn.className = "qual-btn py-1 text-xs font-medium rounded-md text-zinc-500 hover:text-black";
+            });
+            document.getElementById(`qual-${level}`).className = "qual-btn py-1 text-xs font-medium rounded-md bg-white text-zinc-900 shadow-sm";
+        }
+
+        // 随机种子数分配
+        function randomizeSeed() {
+            const randomSeed = Math.floor(Math.random() * 1000000);
+            document.getElementById('seed-input').value = randomSeed;
+        }
+
+        // 历史记录数据反填工作流
+        function loadHistory(prompt, mode, size, quality, thinking, seed) {
+            textarea.value = prompt;
+            charCount.innerText = `${prompt.length} chars`;
+            switchMode(mode);
+            setThinking(thinking);
+            setQuality(quality);
+            document.getElementById('seed-input').value = seed;
+            
+            // 触发一次视图更新模拟
+            const empty = document.getElementById('result-empty');
+            const loading = document.getElementById('result-loading');
+            const canvas = document.getElementById('result-canvas');
+            const infobar = document.getElementById('result-infobar');
+
+            empty.classList.add('hidden');
+            loading.classList.remove('hidden');
+            canvas.classList.add('hidden');
+            infobar.classList.add('hidden');
+
+            setTimeout(() => {
+                loading.classList.add('hidden');
+                canvas.classList.remove('hidden');
+                infobar.classList.remove('hidden');
+                document.getElementById('info-seed').innerText = seed;
+            }, 600);
+        }
+
+        // 弹窗显隐控制器
+        function toggleSettings(show) {
+            const modal = document.getElementById('settings-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        function saveSettings() {
+            toggleSettings(false);
+            alert("配置已持久化锁定至 localStorage");
+        }
+
+        // 图生图参考原图本地图片读取预览机制
+        function previewImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('upload-placeholder').classList.add('hidden');
+                    document.getElementById('upload-preview').classList.remove('hidden');
+                    document.getElementById('preview-img').src = e.target.result;
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function removePreview(event) {
+            event.stopPropagation();
+            event.preventDefault();
+            document.getElementById('file-input').value = '';
+            document.getElementById('upload-placeholder').classList.remove('hidden');
+            document.getElementById('upload-preview').classList.add('hidden');
+            document.getElementById('preview-img').src = '';
+        }
+
+        // 触发点击主核心生图动作仿真
+        function triggerGeneration() {
+            if(!textarea.value.trim()){
+                alert("请输入提示词后再尝试生成");
+                return;
+            }
+            const empty = document.getElementById('result-empty');
+            const loading = document.getElementById('result-loading');
+            const canvas = document.getElementById('result-canvas');
+            const infobar = document.getElementById('result-infobar');
+
+            empty.classList.add('hidden');
+            canvas.classList.add('hidden');
+            infobar.classList.add('hidden');
+            loading.classList.remove('hidden');
+
+            // 仿真延时
+            setTimeout(() => {
+                loading.classList.add('hidden');
+                canvas.classList.remove('hidden');
+                infobar.classList.remove('hidden');
+                document.getElementById('info-seed').innerText = document.getElementById('seed-input').value;
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

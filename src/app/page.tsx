@@ -1,65 +1,154 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useCallback } from "react";
+import { v4 } from "./v4";
+import {
+  GenerationMode,
+  GenerationParams,
+  GenerationResult,
+  DEFAULT_PARAMS,
+} from "@/lib/types";
+import { useSettings } from "@/hooks/use-settings";
+import { useHistory } from "@/hooks/use-history";
+import { HistorySidebar } from "@/components/history-sidebar";
+import { TabSwitcher } from "@/components/tab-switcher";
+import { PromptInput } from "@/components/prompt-input";
+import { ImageUpload } from "@/components/image-upload";
+import { ParameterControls } from "@/components/parameter-controls";
+import { GenerateButton } from "@/components/generate-button";
+import { ResultDisplay } from "@/components/result-display";
+import { SettingsModal } from "@/components/settings-modal";
+
+export default function HomePage() {
+  const { settings, isLoaded } = useSettings();
+  const { entries, add, remove, clear } = useHistory();
+
+  const [mode, setMode] = useState<GenerationMode>("text-to-image");
+  const [prompt, setPrompt] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [params, setParams] = useState<GenerationParams>(DEFAULT_PARAMS);
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [result, setResult] = useState<GenerationResult | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const hasApiKey = settings.apiKey.trim().length > 0;
+  const hasPrompt = prompt.trim().length > 0;
+
+  const handleGenerate = useCallback(async () => {
+    if (status === "loading") return;
+
+    if (!hasApiKey) {
+      setSettingsOpen(true);
+      return;
+    }
+
+    if (!hasPrompt) return;
+
+    setStatus("loading");
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${settings.apiKey}`,
+          "X-Base-URL": settings.baseUrl,
+        },
+        body: JSON.stringify({
+          prompt,
+          model: params.model,
+          size: params.size,
+          quality: params.quality,
+          output_format: params.output_format,
+          moderation: params.moderation,
+          n: params.n,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!data.success) {
+        setStatus("error");
+        setErrorMsg(data.error || "生成失败");
+        return;
+      }
+
+      const entry: GenerationResult = {
+        id: v4(),
+        prompt,
+        images: data.images,
+        model: data.model,
+        mode,
+        params,
+        createdAt: Date.now(),
+      };
+
+      setResult(entry);
+      setStatus("success");
+      add(entry);
+    } catch {
+      setStatus("error");
+      setErrorMsg("网络请求失败，请检查 Base URL 或网络连接");
+    }
+  }, [status, hasApiKey, hasPrompt, settings, prompt, params, mode, add]);
+
+  function handleSelectHistory(entry: GenerationResult) {
+    setPrompt(entry.prompt);
+    setMode(entry.mode);
+    setParams(entry.params);
+    setResult(entry);
+    setStatus("success");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div className="flex h-screen overflow-hidden">
+      <HistorySidebar
+        entries={entries}
+        onSelect={handleSelectHistory}
+        onDelete={remove}
+        onClear={clear}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      <main className="flex-1 flex overflow-hidden">
+        <div className="flex-1 flex flex-col p-6 overflow-y-auto space-y-6">
+          <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight">Image Studio</h2>
+              <p className="text-xs text-zinc-500">Powered by OpenAI gpt-image-2</p>
+            </div>
+            <TabSwitcher mode={mode} onChange={setMode} />
+          </div>
+
+          <PromptInput
+            value={prompt}
+            onChange={setPrompt}
+            disabled={status === "loading"}
+          />
+
+          {mode === "image-to-image" && (
+            <ImageUpload disabled={status === "loading"} onFile={setFile} />
+          )}
+
+          <GenerateButton
+            onClick={handleGenerate}
+            isLoading={status === "loading"}
+            disabled={!hasPrompt}
+          />
+
+          <ResultDisplay status={status} result={result} error={errorMsg} />
+        </div>
+
+        <ParameterControls
+          params={params}
+          onChange={(patch) => setParams((p) => ({ ...p, ...patch }))}
+          disabled={status === "loading"}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
       </main>
+
+      <SettingsModal open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );
 }
