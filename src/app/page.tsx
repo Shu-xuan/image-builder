@@ -21,7 +21,7 @@ import { SettingsModal } from "@/components/settings-modal";
 
 export default function HomePage() {
   const { settings, isLoaded } = useSettings();
-  const { entries, add, remove, clear } = useHistory();
+  const { entries, add, remove } = useHistory();
 
   const [mode, setMode] = useState<GenerationMode>("text-to-image");
   const [prompt, setPrompt] = useState("");
@@ -61,9 +61,11 @@ export default function HomePage() {
           model: params.model,
           size: params.size,
           quality: params.quality,
-          output_format: params.output_format,
-          moderation: params.moderation,
           n: params.n,
+          output_format: params.output_format,
+          output_compression: params.output_compression,
+          background: params.background,
+          moderation: params.moderation,
         }),
       });
 
@@ -108,7 +110,7 @@ export default function HomePage() {
         entries={entries}
         onSelect={handleSelectHistory}
         onDelete={remove}
-        onClear={clear}
+        onBatchDelete={(ids) => ids.forEach(remove)}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 

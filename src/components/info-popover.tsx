@@ -33,7 +33,7 @@ export function InfoPopover({ content }: Props) {
         <HelpCircle className="w-3 h-3 text-zinc-400 hover:text-zinc-600 transition-colors" />
       </button>
       {open && (
-        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-50 max-w-52 w-max p-2.5 bg-white border border-zinc-200 rounded-lg shadow-lg text-[11px] text-zinc-600 leading-relaxed whitespace-normal break-words">
+        <div className="absolute left-1/2 -translate-x-1/2 top-full mt-1.5 z-50 max-w-52 w-max p-2.5 bg-white border border-zinc-200 rounded-lg shadow-lg text-[11px] text-zinc-600 leading-relaxed whitespace-pre-line break-words">
           {content}
         </div>
       )}

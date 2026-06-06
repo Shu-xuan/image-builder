@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { prompt, size, quality, output_format, n, moderation, model } = body;
+    const { prompt, model, size, quality, n, output_format, output_compression, background, moderation } = body;
 
     if (!prompt?.trim()) {
       return NextResponse.json(
@@ -32,17 +32,23 @@ export async function POST(request: NextRequest) {
       timeout: 120_000,
     });
 
-    const generateParams: ImageGenerateParams = {
+    // 只传有值的参数
+    const generateParams: Record<string, unknown> = {
       model: model || "gpt-image-2",
       prompt: prompt.trim(),
-      n: n ?? 1,
-      size: size ?? "1024x1024",
-      quality: quality as "low" | "medium" | "high" | undefined,
-      output_format: output_format ?? "png",
-      moderation: moderation ?? "auto",
     };
 
-    const response = await client.images.generate(generateParams);
+    if (size) generateParams.size = size;
+    if (quality) generateParams.quality = quality;
+    if (n != null) generateParams.n = n;
+    if (output_format) generateParams.output_format = output_format;
+    if (output_compression != null) generateParams.output_compression = output_compression;
+    if (background) generateParams.background = background;
+    if (moderation) generateParams.moderation = moderation;
+
+    const response = (await client.images.generate(
+      generateParams as unknown as ImageGenerateParams
+    )) as { data?: { b64_json?: string; url?: string; revised_prompt?: string }[] };
 
     const images = (response.data ?? []).map((img) => ({
       b64_json: img.b64_json ?? "",
@@ -61,7 +67,7 @@ export async function POST(request: NextRequest) {
       success: true,
       images,
       model: model || "gpt-image-2",
-      output_format: output_format ?? "png",
+      output_format: (output_format as string) ?? "png",
     });
   } catch (error: unknown) {
     const err = error as { status?: number; message?: string; name?: string; code?: string };

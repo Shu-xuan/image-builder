@@ -1,35 +1,35 @@
 export type GenerationMode = "text-to-image" | "image-to-image";
 
-export type ImageSize =
-  | "1008x1792"   // 9:16 竖屏 (default)
-  | "1024x1024"   // 1:1 正方形
-  | "1792x1008"   // 16:9 横屏
-  | "1024x1360"   // 3:4 竖屏
-  | "1360x1024"   // 4:3 横屏
-  | "1024x1536"   // 2:3 竖屏
-  | "1536x1024"   // 3:2 横屏
-  | "2000x1000"   // 2:1 超宽
-  | "1000x2000"   // 1:2 超高
-  | "2000x667"    // 3:1 电影画幅
-  | "667x2000";   // 1:3
+// —— gpt-image-2 API 参数类型 ——
 
-export type ImageQuality = "low" | "medium" | "high";
+export type ImageSize =
+  | "1024x1024"   // 方图
+  | "1024x1536"   // 竖图
+  | "1536x1024"   // 横图
+  | "auto";       // 自动选择
+
+export type ImageQuality = "auto" | "low" | "medium" | "high";
 
 export type ThinkingLevel = "off" | "low" | "medium" | "high";
 
 export type OutputFormat = "png" | "jpeg" | "webp";
 
+export type BackgroundType = "auto" | "opaque" | "transparent";
+
 export type ModerationLevel = "auto" | "low";
 
+// 生成参数（可选字段不出现在请求体中）
 export interface GenerationParams {
   model: "gpt-image-2";
-  size: ImageSize;
-  quality: ImageQuality;
-  thinking: ThinkingLevel;
-  output_format: OutputFormat;
-  moderation: ModerationLevel;
-  seed: number;
-  n: number;
+  size?: ImageSize;
+  quality?: ImageQuality;
+  thinking?: ThinkingLevel;
+  output_format?: OutputFormat;
+  output_compression?: number;   // 0-100，仅 JPEG/WEBP 生效
+  background?: BackgroundType;
+  moderation?: ModerationLevel;
+  seed?: number;
+  n?: number;                    // 1-10
 }
 
 export interface GenerationResult {
@@ -49,13 +49,9 @@ export interface UserSettings {
 
 export const DEFAULT_PARAMS: GenerationParams = {
   model: "gpt-image-2",
-  size: "1008x1792",    // 9:16 竖屏
+  size: "1024x1536",
   quality: "high",
-  thinking: "medium",
   output_format: "png",
-  moderation: "auto",
-  seed: 42,
-  n: 1,
 };
 
 export const DEFAULT_SETTINGS: UserSettings = {
